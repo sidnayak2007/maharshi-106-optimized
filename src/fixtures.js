@@ -13,7 +13,7 @@ export function buildFixtures(scene) {
 
   const matMaroon = new THREE.MeshStandardMaterial({ map: createDoorWoodTexture('#58252b', true), roughness: 0.74 });
   const matDarkWood = new THREE.MeshStandardMaterial({ map: createDoorWoodTexture('#331c13', false), roughness: 0.65 });
-  const matFan = new THREE.MeshStandardMaterial({ color: 0x1b1918, roughness: 0.45, metalness: 0.5 });
+  const matFan = new THREE.MeshStandardMaterial({ color: 0x1b1918, roughness: 0.62, metalness: 0.36, envMapIntensity: 0.30 });
   const matIron = new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 0.55, metalness: 0.65 });
   const matFrostedShade = new THREE.MeshStandardMaterial({
     color: 0xe6dfd0,
@@ -53,7 +53,7 @@ export function buildFixtures(scene) {
     return m;
   };
 
-  addPart(1.30, 2.20, 0.03, 0, 1.10, -0.17, matCabinetBack); // Back
+  addPart(1.30, 2.20, 0.03, 0, 1.10, -0.104, matCabinetBack); // Back
   addPart(0.04, 2.20, 0.36, -0.63, 1.10, 0, matDarkWood); // Left jamb
   addPart(0.04, 2.20, 0.36, 0.63, 1.10, 0, matDarkWood); // Right jamb
   addPart(0.10, 2.20, 0.36, 0, 1.10, 0, matMaroon); // Center maroon strip (Image 5)
@@ -73,7 +73,7 @@ export function buildFixtures(scene) {
     new THREE.PlaneGeometry(0.11, 0.08),
     new THREE.MeshStandardMaterial({ map: createDeityTileTexture(0), roughness: 0.6 })
   );
-  sticker.position.set(0.32, 1.38, -0.153);
+  sticker.position.set(0.32, 1.38, -0.087);
   cup.add(sticker);
 
   // Lower 4 solid maroon doors + dark round knobs
@@ -235,19 +235,19 @@ export function buildFixtures(scene) {
   });
 
   function createCurtainPanel(zPos, width) {
-    const geo = new THREE.PlaneGeometry(width, 1.82, 14, 8);
+    const geo = new THREE.PlaneGeometry(width, 2.05, 14, 8);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const px = pos.getX(i);
       const py = pos.getY(i);
       // Natural vertical pleats + slight inward sway toward bottom
-      const wave = Math.sin(px * 49 + (0.91 - py) * 0.9) * 0.024;
-      pos.setZ(i, wave - (0.91 - py) * 0.015);
+      const wave = Math.sin(px * 49 + (1.025 - py) * 0.9) * 0.024;
+      pos.setZ(i, wave - (1.025 - py) * 0.015);
     }
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, curtainMat);
     mesh.rotation.y = -Math.PI / 2;
-    mesh.position.set(4.30, 1.25, zPos);
+    mesh.position.set(4.30, 1.12, zPos);
     mesh.castShadow = true;
     group.add(mesh);
   }

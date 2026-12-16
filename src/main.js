@@ -660,6 +660,7 @@ function detectRoom(pos) {
   if (playerFloorY < -2.2) return 'Ground Floor — Stilt Parking Lot';
   const presetLabels = {
     yellowWall: 'Yellow Wall',
+    dining: 'Dining & Window Room',
     cupboard: 'Maroon Cupboard',
     kitchen: 'Kitchen',
     washroom: 'Washroom',
