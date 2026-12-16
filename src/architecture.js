@@ -450,27 +450,31 @@ export function buildArchitecture(scene) {
   makeBox(0.18, 1.45, 0.65, 4.49, 1.425, 1.625, matMustard, { collide: true }); // Right of window
   addSkirting(0.02, 3.05, 4.39, 0.425);
 
-  // Yellow wooden 2-bay window frame + vertical & arched white grilles + frosted glass (Image 4)
+  // Dark arched iron grilles sit in front of the backlit window panes.
+  const diningPane = new THREE.MeshStandardMaterial({
+    color: 0x9ba6aa,
+    emissive: 0xdce7f3,
+    emissiveIntensity: 0.82,
+    roughness: 0.76
+  });
   makeBox(0.10, 0.06, 1.84, 4.42, 0.72, 0.40, matYellowFrame);
   makeBox(0.10, 0.06, 1.84, 4.42, 2.12, 0.40, matYellowFrame);
   for (const wz of [-0.48, 0.40, 1.28]) {
     makeBox(0.10, 1.44, 0.06, 4.42, 1.42, wz, matYellowFrame);
   }
-  // Frosted window glass panes
-  makeBox(0.02, 1.38, 1.74, 4.46, 1.42, 0.40, matFrostedGlass, { cast: false });
-  // White security grille grid
-  for (let gz = -0.34; gz <= 1.18; gz += 0.19) {
-    if (Math.abs(gz - 0.40) < 0.06) continue;
-    makeBox(0.015, 1.38, 0.015, 4.41, 1.42, gz, matWhiteGrille);
-  }
-  for (let gy = 0.88; gy <= 1.98; gy += 0.22) {
-    makeBox(0.015, 0.015, 1.74, 4.41, gy, 0.40, matWhiteGrille);
-  }
-  // Arched white grille tops in each bay (Image 4)
+  makeBox(0.02, 1.38, 1.74, 4.46, 1.42, 0.40, diningPane, { cast: false });
   for (const centerZ of [-0.04, 0.84]) {
-    const bayArch = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.01, 6, 14, Math.PI), matWhiteGrille);
+    for (const offset of [-0.24, 0, 0.24]) {
+      const top = offset === 0 ? 1.93 : 1.72;
+      makeBox(0.012, top - 0.75, 0.012, 4.39, (top + 0.75) / 2, centerZ + offset, matIron);
+    }
+    for (const gy of [0.86, 0.99, 1.22, 1.49, 1.72, 2.04]) {
+      makeBox(0.012, 0.012, 0.81, 4.39, gy, centerZ, matIron);
+    }
+    const bayArch = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.006, 5, 12, Math.PI), matIron);
     bayArch.rotation.y = Math.PI / 2;
-    bayArch.position.set(4.41, 1.76, centerZ);
+    bayArch.position.set(4.39, 1.72, centerZ);
+    bayArch.castShadow = true;
     group.add(bayArch);
   }
 

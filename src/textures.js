@@ -330,19 +330,19 @@ export function createPlaidCurtainTexture() {
   ctx.fillStyle = '#d8d5c8';
   ctx.fillRect(0, 0, 512, 1024);
 
-  // Vertical blue stripes
-  for (let x = 0; x < 512; x += 64) {
+  // Broad checks from the reference fabric.
+  for (let x = 0; x < 512; x += 144) {
     ctx.fillStyle = 'rgba(42, 74, 112, 0.72)';
-    ctx.fillRect(x, 0, 28, 1024);
+    ctx.fillRect(x, 0, 69, 1024);
     ctx.fillStyle = 'rgba(72, 112, 152, 0.35)';
-    ctx.fillRect(x + 32, 0, 8, 1024);
+    ctx.fillRect(x + 77, 0, 13, 1024);
   }
   // Horizontal blue stripes
-  for (let y = 0; y < 1024; y += 64) {
+  for (let y = 0; y < 1024; y += 144) {
     ctx.fillStyle = 'rgba(38, 68, 106, 0.65)';
-    ctx.fillRect(0, y, 512, 26);
+    ctx.fillRect(0, y, 512, 67);
     ctx.fillStyle = 'rgba(72, 112, 152, 0.3)';
-    ctx.fillRect(0, y + 32, 512, 8);
+    ctx.fillRect(0, y + 76, 512, 14);
   }
   // Dust near bottom hem
   const grad = ctx.createLinearGradient(0, 820, 0, 1024);

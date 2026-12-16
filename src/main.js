@@ -146,6 +146,7 @@ const parkingStreetLight = new THREE.DirectionalLight(0xfff5e4, 0);
 parkingStreetLight.position.set(10.0, 0.5, 1.5);
 parkingStreetLight.target.position.set(-4.0, -2.8, 2.5);
 scene.add(parkingStreetLight, parkingStreetLight.target);
+const parkingLights = [];
 for (const [px, pz, col, inten] of [
   [-3.8, 3.2, 0xf2ede4, 3.8],
   [-0.5, 1.2, 0xfff3de, 4.2],
@@ -154,6 +155,8 @@ for (const [px, pz, col, inten] of [
 ]) {
   const pl = new THREE.PointLight(col, inten, 9.5, 1.3);
   pl.position.set(px, -0.55, pz);
+  pl.visible = false;
+  parkingLights.push({ light: pl, intensity: inten });
   scene.add(pl);
 }
 
@@ -267,8 +270,8 @@ const PRESETS = {
     btnIndex: 0
   },
   living: {
-    pos: new THREE.Vector3(-1.65, EYE_HEIGHT, 1.85),
-    yaw: -0.93,
+    pos: new THREE.Vector3(-1.88, EYE_HEIGHT, 2.10),
+    yaw: -1.07,
     pitch: -0.04,
     btnIndex: 1
   },
@@ -402,7 +405,7 @@ function toggleNearestDoor() {
     [washroomDoorCollider, () => setWashroomDoor(!washroomOpen)]
   ];
   let closest = null;
-  let distance = 1.15;
+  let distance = activeView === 'gate' ? 1.85 : 1.15;
   for (const [bounds, toggle] of doors) {
     const dx = x - THREE.MathUtils.clamp(x, bounds.minX, bounds.maxX);
     const dz = z - THREE.MathUtils.clamp(z, bounds.minZ, bounds.maxZ);
@@ -649,14 +652,23 @@ function updateFloorHeight(pos) {
 
 function detectRoom(pos) {
   if (playerFloorY < -2.2) return 'Ground Floor — Stilt Parking Lot';
-  if (activeView === 'staircase') return 'Building Staircase';
+  const presetLabels = {
+    yellowWall: 'Yellow Wall',
+    cupboard: 'Maroon Cupboard',
+    kitchen: 'Kitchen',
+    washroom: 'Washroom',
+    guestBedroom: 'West Bedroom',
+    attachedWashroom: 'Attached Master Washroom',
+    staircase: 'Building Staircase'
+  };
+  if (activeView && presetLabels[activeView]) return presetLabels[activeView];
   if (pos.x < -4.70 && pos.z > 2.40) return 'Building Atrium Corridor';
   if (pos.x > -2.65 && pos.x < 1.05 && pos.z > 2.45) return 'Building Staircase';
   if (pos.x < -2.70 && pos.z > 2.40) {
     return gateOpen ? 'Staircase Landing (Press E to Lock Gate)' : 'Staircase Landing — Exterior Gate (Press E to Open)';
   }
   if (pos.x < -2.70) return 'Exterior Corridor — Door 106 (Maharshi)';
-  if (activeView === 'kitchen' || (pos.x > 2.15 && pos.z > 1.95)) return 'Kitchen';
+  if (pos.x > 2.15 && pos.z > 1.95) return 'Kitchen';
   if (pos.x > 2.82 && pos.z > -2.26 && pos.z < -1.10) return 'Attached Master Washroom';
   if (pos.x > 1.05 && pos.z < -2.20) return 'Master Bedroom (Press E near Washroom Door)';
   if (pos.x < -0.44 && pos.z < -2.20) return 'West Bedroom';
@@ -852,7 +864,13 @@ function animate(now) {
   }
 
   // Street daylight fades as the player leaves the open parking level.
-  parkingStreetLight.intensity = 1.6 * THREE.MathUtils.smoothstep(-playerFloorY, 0, 2.88);
+  const parkingLightBlend = THREE.MathUtils.smoothstep(-playerFloorY, 0.35, 2.35);
+  parkingStreetLight.visible = parkingLightBlend > 0;
+  parkingStreetLight.intensity = 1.6 * parkingLightBlend;
+  for (const { light, intensity } of parkingLights) {
+    light.visible = parkingLightBlend > 0;
+    light.intensity = intensity * parkingLightBlend;
+  }
 
   const nextRoom = detectRoom(camera.position);
   if (nextRoom !== lastRoomName) {
