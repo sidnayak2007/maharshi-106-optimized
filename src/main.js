@@ -229,7 +229,7 @@ scene.add(attachedBounce);
 const passageBounce = new THREE.PointLight(0xcfd6de, 0.9, 4.0, 1.6);
 passageBounce.position.set(0.35, 1.90, -2.90);
 scene.add(passageBounce);
-const poojaBounce = new THREE.PointLight(0xd9d4c8, 0.7, 3.2, 1.6);
+const poojaBounce = new THREE.PointLight(0xd9d4c8, 0.22, 2.3, 1.6);
 poojaBounce.position.set(2.35, 1.90, -1.71);
 scene.add(poojaBounce);
 

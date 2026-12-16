@@ -21,6 +21,7 @@ import { buildExteriorGate } from './gate.js';
 import { buildAtriumCorridor } from './corridor.js';
 import { buildStaircase } from './staircase.js';
 import { buildParkingLot } from './parking.js';
+import { createFloorOcclusion, setFloorOcclusionUV } from './floor-occlusion.js';
 
 export function buildArchitecture(scene) {
   const group = new THREE.Group();
@@ -104,14 +105,21 @@ export function buildArchitecture(scene) {
   // =========================================================================
   // 1. FLOORS & CEILINGS
   // =========================================================================
-  // Living Room floor (-2.60..1.30, -2.20..2.35)
-  makeBox(3.90, 0.08, 4.55, -0.65, -0.04, 0.075, matMainFloor, { cast: false, receive: true });
-  // Dining Room floor (1.30..4.40, -1.10..1.95)
-  makeBox(3.10, 0.08, 3.05, 2.85, -0.04, 0.425, matMainFloor, { cast: false, receive: true });
-  // Pooja Room floor (1.30..2.74, -2.14..-1.28)
-  makeBox(1.44, 0.08, 0.90, 2.02, -0.04, -1.71, matPassageFloor, { cast: false, receive: true });
-  // Rear Passage floor (-0.45..1.12, -3.70..-2.20)
-  makeBox(1.57, 0.08, 1.50, 0.335, -0.04, -2.95, matPassageFloor, { cast: false, receive: true });
+  const floorOcclusion = createFloorOcclusion();
+  const shadedTile = matMainFloor.clone();
+  shadedTile.aoMap = floorOcclusion;
+  const shadedStone = matPassageFloor.clone();
+  shadedStone.aoMap = floorOcclusion;
+  const rooms = [
+    [3.90, 4.55, -0.65, 0.075, shadedTile],
+    [3.10, 3.05, 2.85, 0.425, shadedTile],
+    [1.44, 0.90, 2.02, -1.71, shadedStone],
+    [1.57, 1.50, 0.335, -2.95, shadedStone]
+  ];
+  for (const [width, depth, x, z, material] of rooms) {
+    const floor = makeBox(width, 0.08, depth, x, -0.04, z, material, { cast: false });
+    setFloorOcclusionUV(floor);
+  }
   // Exterior Corridor floor on West side (-4.70..-2.60, -1.15..2.40)
   makeBox(2.10, 0.08, 3.55, -3.65, -0.04, 0.625, matCorridorFloor, { cast: false, receive: true });
 

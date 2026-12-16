@@ -176,14 +176,17 @@ export const createMustardWallTexture = sharedTexture((variant = 'plain') => {
   ]);
 
   if (variant === 'livingBack') {
-    // Rusty brown-soot smudges on lower-left half (Image 3)
+    // Broad horizontal smears and smaller moisture marks following the source wall.
     drawGrimeBlobs(ctx, [
-      { x: 260, y: 700, r: 240, color: 'rgba(85,38,12,0.34)', sx: 1.8, sy: 0.55 },
-      { x: 470, y: 730, r: 210, color: 'rgba(78,34,10,0.30)', sx: 1.6, sy: 0.5 },
-      { x: 420, y: 845, r: 190, color: 'rgba(92,42,14,0.28)', sx: 1.9, sy: 0.42 },
-      { x: 180, y: 860, r: 160, color: 'rgba(70,30,10,0.22)', sx: 1.5, sy: 0.4 }
+      { x: 116, y: 747, r: 128, color: 'rgba(82,38,17,0.56)', sx: 1.38, sy: 0.54 },
+      { x: 245, y: 754, r: 124, color: 'rgba(81,41,18,0.54)', sx: 1.32, sy: 0.55 },
+      { x: 365, y: 768, r: 116, color: 'rgba(92,45,21,0.46)', sx: 1.14, sy: 0.43 },
+      { x: 289, y: 882, r: 104, color: 'rgba(99,48,23,0.48)', sx: 1.22, sy: 0.46 },
+      { x: 419, y: 908, r: 104, color: 'rgba(88,40,22,0.45)', sx: 1.30, sy: 0.45 },
+      { x: 145, y: 581, r: 87, color: 'rgba(102,63,31,0.24)', sx: 1.35, sy: 0.68 },
+      { x: 500, y: 648, r: 60, color: 'rgba(86,38,22,0.24)', sx: 1.08, sy: 0.63 }
     ]);
-    addPlasterMottling(ctx, 0.32);
+    addPlasterMottling(ctx, 0.23);
   }
 
   addNoise(ctx, 1024, 1024, 0.05, 5000);
@@ -360,50 +363,73 @@ export function createTeluguCalendarTexture() {
   ctx.fillStyle = '#efe9dc';
   ctx.fillRect(0, 0, 512, 720);
 
-  // Upper devotional artwork background
-  ctx.fillStyle = '#2b1b42';
-  ctx.fillRect(16, 16, 480, 390);
-
-  // Golden temple arch frame
-  ctx.strokeStyle = '#e0a938';
-  ctx.lineWidth = 22;
-  ctx.strokeRect(34, 34, 444, 354);
+  // Printed temple-calendar artwork with aged paper and muted ink.
+  const ink = ctx.createLinearGradient(0, 20, 0, 415);
+  ink.addColorStop(0, '#20192a');
+  ink.addColorStop(1, '#3a2c44');
+  ctx.fillStyle = ink;
+  ctx.fillRect(18, 14, 476, 410);
+  ctx.strokeStyle = '#675033';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(28, 24, 456, 391);
+  const gold = ctx.createLinearGradient(78, 20, 434, 385);
+  gold.addColorStop(0, '#84603c');
+  gold.addColorStop(0.38, '#b78d50');
+  gold.addColorStop(0.68, '#dac18b');
+  gold.addColorStop(1, '#785435');
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 27;
   ctx.beginPath();
-  ctx.arc(256, 190, 145, Math.PI, 0);
+  ctx.moveTo(94, 370);
+  ctx.lineTo(94, 179);
+  ctx.bezierCurveTo(97, 111, 186, 124, 256, 55);
+  ctx.bezierCurveTo(326, 124, 415, 111, 418, 179);
+  ctx.lineTo(418, 370);
   ctx.stroke();
-
-  // Deity shrine silhouette & bright garlands
-  ctx.fillStyle = '#f2c14e';
+  ctx.fillStyle = '#120e13';
   ctx.beginPath();
-  ctx.arc(256, 175, 48, 0, Math.PI * 2);
+  ctx.ellipse(256, 212, 47, 61, 0, 0, Math.PI * 2);
+  ctx.ellipse(256, 318, 96, 97, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#1a1118';
-  ctx.fillRect(210, 170, 92, 175);
-  // White sacred namam & gold crown
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(247, 150, 18, 22);
-  ctx.fillStyle = '#f5c74c';
+  ctx.strokeStyle = '#af895c';
+  ctx.lineWidth = 5;
+  for (const [width, height, center] of [[73, 37, 253], [92, 55, 266], [103, 62, 282]]) {
+    ctx.beginPath();
+    ctx.ellipse(256, center, width, height, 0, 0.12, Math.PI - 0.12);
+    ctx.stroke();
+    for (let i = 1; i < 20; i++) {
+      const angle = Math.PI * i / 20;
+      ctx.fillStyle = ['#b75f4d', '#d1bd90', '#ae9653', '#d6b38a'][i % 4];
+      ctx.beginPath();
+      ctx.ellipse(256 + Math.cos(angle) * width, center + Math.sin(angle) * height, 5, 6.5, angle, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#cebc9b';
+  ctx.fillRect(252, 195, 8, 29);
+  ctx.fillRect(242, 194, 5, 18);
+  ctx.fillRect(265, 194, 5, 18);
+  ctx.fillStyle = '#b28a50';
   ctx.beginPath();
-  ctx.moveTo(228, 145); ctx.lineTo(256, 92); ctx.lineTo(284, 145); ctx.closePath();
+  ctx.moveTo(228, 181);
+  ctx.lineTo(238, 147);
+  ctx.lineTo(256, 127);
+  ctx.lineTo(274, 147);
+  ctx.lineTo(284, 181);
+  ctx.closePath();
   ctx.fill();
-  // Garland arcs
-  ctx.strokeStyle = '#d9383a';
-  ctx.lineWidth = 10;
-  ctx.beginPath(); ctx.arc(256, 235, 58, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.strokeStyle = '#f5e242';
-  ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.arc(256, 245, 72, 0.2, Math.PI - 0.2); ctx.stroke();
+  ctx.fillStyle = '#c0a369';
+  ctx.fillRect(147, 369, 218, 17);
 
-  // Red banner strip
-  ctx.fillStyle = '#9e1c20';
-  ctx.fillRect(16, 412, 480, 46);
-  ctx.fillStyle = '#ffe596';
-  ctx.font = 'bold 22px sans-serif';
+  ctx.fillStyle = '#d3bd9e';
+  ctx.fillRect(16, 425, 480, 34);
+  ctx.fillStyle = '#7d2e2c';
+  ctx.font = 'bold 24px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('శ్రీ కాళహస్తీశ్వర దేవస్థానం', 256, 443);
+  ctx.fillText('శ్రీ కాళహస్తీశ్వర దేవస్థానం', 256, 450);
 
   // Calendar grid below
-  ctx.fillStyle = '#f6f2e9';
+  ctx.fillStyle = '#d9c9af';
   ctx.fillRect(16, 462, 480, 242);
   ctx.strokeStyle = '#c5bdb0';
   ctx.lineWidth = 2;
@@ -424,6 +450,7 @@ export function createTeluguCalendarTexture() {
       }
     }
   }
+  addNoise(ctx, 512, 720, 0.10, 4500);
   return finalizeTexture(canvas);
 }
 

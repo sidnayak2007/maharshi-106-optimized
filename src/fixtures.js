@@ -31,8 +31,9 @@ export function buildFixtures(scene) {
   const matGlass = new THREE.MeshPhysicalMaterial({
     color: 0xd8e2e6,
     transparent: true,
-    opacity: 0.35,
-    roughness: 0.18
+    opacity: 0.21,
+    roughness: 0.32,
+    depthWrite: false
   });
 
   // =========================================================================
@@ -41,7 +42,7 @@ export function buildFixtures(scene) {
   const cup = new THREE.Group();
   cup.position.set(2.20, 0, -1.11);
 
-  const matCabinetBack = new THREE.MeshStandardMaterial({ color: 0xbcae96, roughness: 0.88 });
+  const matCabinetBack = new THREE.MeshStandardMaterial({ map: createDoorWoodTexture('#88765b', true), roughness: 0.9 });
   // Outer frame & interior backing
   const addPart = (w, h, d, x, y, z, mat) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -93,7 +94,7 @@ export function buildFixtures(scene) {
     const mk = (w, h, d, x, y, z, m) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
       mesh.position.set(x, y, z);
-      mesh.castShadow = true;
+      mesh.castShadow = !m.transparent;
       leaf.add(mesh);
     };
     mk(0.045, height, 0.03, 0.0225, height / 2, 0, frameMat);
