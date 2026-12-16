@@ -362,6 +362,13 @@ const PRESETS = {
     yaw: -Math.PI / 2,
     pitch: -0.04,
     btnIndex: 15
+  },
+  exterior: {
+    pos: new THREE.Vector3(10.0, -2.88 + 1.58, 6.65),
+    yaw: 0.78,
+    pitch: 0.39,
+    fov: 79,
+    btnIndex: 16
   }
 };
 
@@ -433,7 +440,7 @@ function applyPreset(name) {
   currentPresetIndex = p.btnIndex;
   activeView = name;
   requestRender();
-  playerFloorY = name === 'parking' ? -2.88 : 0;
+  playerFloorY = name === 'parking' || name === 'exterior' ? -2.88 : 0;
   camera.position.copy(p.pos);
   camera.fov = p.fov ?? 64;
   camera.updateProjectionMatrix();
@@ -621,7 +628,7 @@ function resolveCollisions(pos) {
     }
   }
   if (onGround) {
-    pos.x = Math.max(-14.8, Math.min(5.1, pos.x));
+    pos.x = Math.max(-14.8, Math.min(10.4, pos.x));
     pos.z = Math.max(-5.2, Math.min(7.1, pos.z));
   } else {
     pos.x = Math.max(-13.75, Math.min(4.70, pos.x));
@@ -657,7 +664,7 @@ function updateFloorHeight(pos) {
 }
 
 function detectRoom(pos) {
-  if (playerFloorY < -2.2) return 'Ground Floor — Stilt Parking Lot';
+  if (playerFloorY < -2.2) return pos.x > 5.45 ? 'Maharshi Apartments — Street Front' : 'Ground Floor — Stilt Parking Lot';
   const presetLabels = {
     yellowWall: 'Yellow Wall',
     dining: 'Dining & Window Room',

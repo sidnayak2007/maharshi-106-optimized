@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   createCreamWallTexture,
   createDustyTileFloorTexture,
+  createStairStoneTexture,
   createPlasterBumpMap
 } from './textures.js';
 
@@ -11,8 +12,8 @@ export function buildStaircase(scene, addCollider) {
   const plasterBump = createPlasterBumpMap(2, 2);
   const matWall = new THREE.MeshStandardMaterial({ map: createCreamWallTexture('plain'), bumpMap: plasterBump, bumpScale: 0.005, roughness: 0.90, envMapIntensity: 0.28 });
   const matDarkPlaster = new THREE.MeshStandardMaterial({ color: 0x7a756d, bumpMap: plasterBump, bumpScale: 0.007, roughness: 0.92, envMapIntensity: 0.25 });
-  const matMarble = new THREE.MeshStandardMaterial({ color: 0xc2beb6, roughness: 0.36, envMapIntensity: 0.72 });
-  const matStepFront = new THREE.MeshStandardMaterial({ color: 0x9b978e, bumpMap: plasterBump, bumpScale: 0.005, roughness: 0.65 });
+  const matMarble = new THREE.MeshStandardMaterial({ map: createStairStoneTexture(), roughness: 0.57, envMapIntensity: 0.42 });
+  const matStepFront = new THREE.MeshStandardMaterial({ color: 0x858077, bumpMap: plasterBump, bumpScale: 0.006, roughness: 0.76 });
   const matIron = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.38, metalness: 0.78, envMapIntensity: 0.95 });
   const matPipe = new THREE.MeshStandardMaterial({ color: 0x8f8e88, roughness: 0.75 });
   const matYellowFrame = new THREE.MeshStandardMaterial({ color: 0xc7922c, roughness: 0.68 });

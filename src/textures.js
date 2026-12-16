@@ -943,3 +943,62 @@ export function createLicensePlateTexture(text = 'MH12ZC8076') {
   ctx.fillText(text, 128, 42);
   return finalizeTexture(canvas);
 }
+
+
+export function createStairStoneTexture() {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  const next = seedTexture(381);
+  ctx.fillStyle = '#a6a295';
+  ctx.fillRect(0, 0, 256, 256);
+  drawGrimeBlobs(ctx, [
+    { x: 52, y: 58, r: 80, sx: 1.1, sy: 0.53, color: 'rgba(77,72,61,.20)' },
+    { x: 166, y: 188, r: 86, sx: 1.14, sy: 0.60, color: 'rgba(65,66,58,.12)' }
+  ]);
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = i % 5 ? 'rgba(60,54,48,.20)' : 'rgba(231,223,204,.27)';
+    const size = 0.45 + next() * 1.65;
+    ctx.fillRect(next() * 256, next() * 256, size, size * 0.68);
+  }
+  ctx.strokeStyle = 'rgba(71,68,63,.17)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(0, 106);
+  ctx.lineTo(47, 117);
+  ctx.lineTo(90, 108);
+  ctx.lineTo(130, 128);
+  ctx.lineTo(191, 137);
+  ctx.lineTo(256, 125);
+  ctx.stroke();
+  return finalizeTexture(canvas);
+}
+
+export function createStiltConcreteTexture() {
+  const { canvas, ctx } = makeCanvas(768, 512);
+  ctx.fillStyle = '#81796d';
+  ctx.fillRect(0, 0, 768, 512);
+  drawGrimeBlobs(ctx, [
+    { x: 570, y: 342, r: 130, sx: 1.6, sy: 0.36, color: 'rgba(41,39,31,.46)' },
+    { x: 358, y: 256, r: 206, sx: 1.1, sy: 0.55, color: 'rgba(51,45,37,.35)' },
+    { x: 245, y: 118, r: 160, sx: 1.2, sy: 0.51, color: 'rgba(192,172,145,.23)' },
+    { x: 616, y: 95, r: 63, sx: 0.50, sy: 1.40, color: 'rgba(37,33,27,.40)' },
+    { x: 91, y: 358, r: 93, sx: 1.6, sy: 0.57, color: 'rgba(42,36,29,.38)' }
+  ]);
+  for (const x of [172, 385, 600]) {
+    ctx.fillStyle = 'rgba(63,57,49,.51)';
+    ctx.fillRect(x, 0, 1, 512);
+    ctx.fillStyle = 'rgba(192,181,161,.24)';
+    ctx.fillRect(x + 1, 0, 1, 512);
+  }
+  ctx.strokeStyle = 'rgba(61,51,44,.38)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(384, 140);
+  ctx.lineTo(427, 151);
+  ctx.lineTo(456, 145);
+  ctx.lineTo(491, 154);
+  ctx.lineTo(509, 175);
+  ctx.lineTo(556, 171);
+  ctx.stroke();
+  addNoise(ctx, 768, 512, 0.12, 9700);
+  return finalizeTexture(canvas);
+}

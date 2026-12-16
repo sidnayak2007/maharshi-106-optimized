@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import {
-  createDustyTileFloorTexture,
+  createStiltConcreteTexture,
   createTealWireMeshTexture,
   createCementSackTexture,
-  createLicensePlateTexture,
   createDeityTileTexture,
   createTeluguCalendarTexture,
   createPlasterBumpMap,
   createConcreteBumpMap
 } from './textures.js';
+import { createParkedCar } from './parking-vehicle.js';
+import { buildStreetFacade } from './street-facade.js';
 
 export function buildParkingLot(scene, addCollider) {
   const group = new THREE.Group();
@@ -18,7 +19,7 @@ export function buildParkingLot(scene, addCollider) {
   const plasterBump = createPlasterBumpMap(2, 2);
 
   const matFloor = new THREE.MeshStandardMaterial({
-    map: createDustyTileFloorTexture('corridor', 14, 9),
+    map: createStiltConcreteTexture(),
     bumpMap: concreteBump,
     bumpScale: 0.012,
     roughness: 0.72,
@@ -29,8 +30,7 @@ export function buildParkingLot(scene, addCollider) {
   const matTealFrame = new THREE.MeshStandardMaterial({ color: 0x176985, roughness: 0.48, metalness: 0.42, envMapIntensity: 0.75 });
   const matTealMesh = new THREE.MeshStandardMaterial({
     map: createTealWireMeshTexture(5, 7),
-    transparent: true,
-    alphaTest: 0.25,
+    alphaTest: 0.42,
     side: THREE.DoubleSide,
     roughness: 0.45
   });
@@ -38,10 +38,6 @@ export function buildParkingLot(scene, addCollider) {
   const matPipe = new THREE.MeshStandardMaterial({ color: 0x8a8b87, roughness: 0.62, envMapIntensity: 0.5 });
   const matWood = new THREE.MeshStandardMaterial({ color: 0x785639, roughness: 0.85 });
   const matSack = new THREE.MeshStandardMaterial({ map: createCementSackTexture(), bumpMap: plasterBump, bumpScale: 0.008, roughness: 0.92 });
-  const matWhiteCar = new THREE.MeshStandardMaterial({ color: 0xdeddd8, roughness: 0.14, metalness: 0.25, envMapIntensity: 1.35 });
-  const matSilverCar = new THREE.MeshStandardMaterial({ color: 0x8f9499, roughness: 0.18, metalness: 0.65, envMapIntensity: 1.3 });
-  const matGlass = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.08, metalness: 0.65, envMapIntensity: 1.5 });
-  const matRedTail = new THREE.MeshStandardMaterial({ color: 0xb82222, emissive: 0x380505, roughness: 0.3 });
 
   function makeBox(w, h, d, x, y, z, mat, { cast = true, receive = true, collide = false, parent = group } = {}) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -75,8 +71,21 @@ export function buildParkingLot(scene, addCollider) {
   for (const [cx, cz] of colPositions) {
     makeBox(0.38, 2.78, 0.38, cx, Y0 + 1.39, cz, matPillar, { collide: true });
   }
-  // Small red/white safety sticker on foreground left pillar
-  makeBox(0.14, 0.10, 0.01, -4.10, Y0 + 1.52, 1.85, new THREE.MeshStandardMaterial({ color: 0xb82c2c, roughness: 0.6 }));
+  // Painted bases catch tire scuffs below the lighter column finish.
+  const basePaint = new THREE.MeshStandardMaterial({ color: 0x555752, roughness: 0.94 });
+  for (const [cx, cz] of colPositions) {
+    makeBox(0.385, 0.27, 0.385, cx, Y0 + 0.135, cz, basePaint, { cast: false });
+  }
+
+  // The ceiling fittings mark the existing light points without adding light sources.
+  const fixtureHousing = new THREE.MeshStandardMaterial({ color: 0x8f8c7d, roughness: 0.75 });
+  const fixtureDiffuser = new THREE.MeshStandardMaterial({
+    color: 0xd8d2be, emissive: 0xe9e0ce, emissiveIntensity: 0.57, roughness: 0.55
+  });
+  for (const [x, z] of [[-3.80, 3.20], [-7.50, 1.80], [3.60, 1.50]]) {
+    makeBox(1.02, 0.043, 0.112, x, -0.193, z, fixtureHousing, { cast: false });
+    makeBox(0.91, 0.022, 0.073, x, -0.222, z, fixtureDiffuser, { cast: false });
+  }
 
   // Outer perimeter compound walls & sunlit street backdrop on East (+X)
   makeBox(21.0, 1.40, 0.18, -5.0, Y0 + 0.70, -5.50, matPillar, { collide: true });
@@ -86,7 +95,8 @@ export function buildParkingLot(scene, addCollider) {
   makeBox(5.5, 0.08, 13.0, 8.2, Y0 - 0.04, 1.0, new THREE.MeshStandardMaterial({ color: 0xc8c5bc, roughness: 0.9 }), { cast: false });
   makeBox(0.20, 3.60, 13.0, 10.8, Y0 + 1.80, 1.0, new THREE.MeshStandardMaterial({ color: 0xe8e2d4, emissive: 0x454238, roughness: 0.85 }));
   makeBox(0.24, 1.40, 2.40, 10.7, Y0 + 1.60, 1.15, new THREE.MeshStandardMaterial({ color: 0x267546, emissive: 0x0a2414, roughness: 0.6 }));
-  addCollider(5.30, 5.55, -5.50, 7.50, 'ground');
+  // The stilt floor opens onto the short street in front of the building.
+  buildStreetFacade(group, addCollider);
 
   // =========================================================================
   // 2. FOOT-OF-STAIRS DETAILS: DOORMAT, LEANING PLANKS, OVERHEAD PIPES
@@ -113,6 +123,15 @@ export function buildParkingLot(scene, addCollider) {
   p2.rotation.x = Math.PI / 2;
   p2.position.set(-2.55, -0.78, 1.35);
   group.add(p1, p2);
+  const collarMaterial = new THREE.MeshStandardMaterial({ color: 0x555754, roughness: 0.69 });
+  const collarShape = new THREE.CylinderGeometry(0.069, 0.069, 0.045, 12);
+  for (const [pipe, offsets] of [[p1, [-0.91, 0.23, 0.93]], [p2, [-0.65, 0.62]]]) {
+    for (const offset of offsets) {
+      const collar = new THREE.Mesh(collarShape, collarMaterial);
+      collar.position.y = offset;
+      pipe.add(collar);
+    }
+  }
 
   // Two cast-iron drain inspection covers in concrete floor (bottom-right)
   makeBox(0.30, 0.01, 0.30, -2.05, Y0 + 0.005, 4.35, matIron);
@@ -197,50 +216,21 @@ export function buildParkingLot(scene, addCollider) {
   }
 
   // =========================================================================
-  // 4. PARKED VEHICLES: WHITE SUV (MH12ZC8076), SCOOTERS, BICYCLE, CAR
+  // 4. PARKED VEHICLES
   // =========================================================================
-  function buildSUV(x, y, z, rotY, bodyMat, plateText = 'MH12ZC8076') {
-    const car = new THREE.Group();
-    car.position.set(x, y, z);
-    car.rotation.y = rotY;
-    // Lower body + upper greenhouse
-    makeBox(4.25, 0.78, 1.78, 0, 0.62, 0, bodyMat, { parent: car });
-    makeBox(2.55, 0.62, 1.56, 0.15, 1.28, 0, bodyMat, { parent: car });
-    // Rear & side tinted windows
-    makeBox(0.03, 0.46, 1.36, -1.14, 1.26, 0, matGlass, { parent: car, cast: false });
-    makeBox(1.80, 0.42, 1.58, 0.12, 1.28, 0, matGlass, { parent: car, cast: false });
-    // Rear red taillights + dark bumper + front grille/headlights + License Plate
-    makeBox(0.04, 0.16, 0.34, -2.12, 0.86, -0.62, matRedTail, { parent: car, cast: false });
-    makeBox(0.04, 0.16, 0.34, -2.12, 0.86, 0.62, matRedTail, { parent: car, cast: false });
-    makeBox(0.10, 0.22, 1.78, -2.12, 0.34, 0, matIron, { parent: car });
-    makeBox(0.04, 0.24, 1.10, 2.13, 0.68, 0, matIron, { parent: car });
-    makeBox(0.04, 0.14, 0.30, 2.13, 0.72, -0.68, matWhiteCar, { parent: car });
-    makeBox(0.04, 0.14, 0.30, 2.13, 0.72, 0.68, matWhiteCar, { parent: car });
-    const plate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.46, 0.12),
-      new THREE.MeshStandardMaterial({ map: createLicensePlateTexture(plateText), roughness: 0.4 })
-    );
-    plate.rotation.y = -Math.PI / 2;
-    plate.position.set(-2.14, 0.58, 0);
-    car.add(plate);
-    // 4 black wheels
-    for (const [wx, wz] of [[-1.32, -0.86], [-1.32, 0.86], [1.32, -0.86], [1.32, 0.86]]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), matIron);
-      wheel.rotation.x = Math.PI / 2;
-      wheel.position.set(wx, 0.32, wz);
-      car.add(wheel);
-    }
+  function parkCar(x, z, rotation, paint) {
+    const car = createParkedCar(paint);
+    car.position.set(x, Y0, z);
+    car.rotation.y = rotation;
     group.add(car);
-    const rotated = Math.abs(Math.sin(rotY)) > 0.5;
-    const hx = rotated ? 0.95 : 2.15;
-    const hz = rotated ? 2.15 : 0.95;
-    addCollider(x - hx, x + hx, z - hz, z + hz, 'ground');
+    const turned = Math.abs(Math.sin(rotation)) > 0.5;
+    const halfWidth = turned ? 0.95 : 2.15;
+    const halfDepth = turned ? 2.15 : 0.95;
+    addCollider(x - halfWidth, x + halfWidth, z - halfDepth, z + halfDepth, 'ground');
   }
 
-  // White Mahindra SUV parked straight ahead behind left side of stairs (matching photo!)
-  buildSUV(0.65, Y0, 0.95, 0.02, matWhiteCar, 'MH12ZC8076');
-  // Silver hatchback parked in West bay
-  buildSUV(-6.80, Y0, -1.65, Math.PI / 2, matSilverCar, 'MH12AB4410');
+  parkCar(0.65, 0.95, 0.02, 0xc9c6ba);
+  parkCar(-6.80, -1.65, Math.PI / 2, 0x838b93);
 
   // Black scooter/motorcycle parked beside White SUV + bicycle near foreground pillar
   function buildTwoWheeler(x, z, rotY) {
