@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Maharshi — Door 106 | Abandoned Apartment 3D Walkthrough</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -42,6 +42,16 @@
       <button data-preset="exterior">17. Street Front</button>
     </div>
 
+    <select id="viewpoint-select" aria-label="Choose viewpoint"></select>
+    <div id="touch-controls" aria-label="Touch controls">
+      <div id="touch-stick" aria-label="Movement stick"><span aria-hidden="true"></span></div>
+      <div class="touch-actions">
+        <button type="button" id="touch-door">Door</button>
+        <button type="button" id="touch-flashlight" aria-pressed="false">Torch</button>
+        <button type="button" id="touch-lights" aria-pressed="false">Lights</button>
+      </div>
+    </div>
+
     <div id="controls-hint">
       <span><b>Click</b> to Look</span>
       <span><b>W A S D</b> Move</span>
@@ -62,13 +72,18 @@
         Walk from the street through the stilt parking and up to Door 106, or use the
         numbered viewpoints to explore the apartment and its original details.
       </p>
-      <div class="controls-grid">
+      <div class="controls-grid desktop-guide">
         <div><strong>WASD / Arrows</strong><span>Walk</span></div>
         <div><strong>Mouse</strong><span>Look Around</span></div>
         <div><strong>F</strong><span>Toggle Flashlight</span></div>
         <div><strong>L</strong><span>Toggle Dim Bulb</span></div>
         <div><strong>1 – 7</strong><span>Jump to Photo Angles</span></div>
         <div><strong>Esc</strong><span>Release Cursor</span></div>
+      </div>
+      <div class="controls-grid touch-guide">
+        <div><strong>Left stick</strong><span>Walk</span></div>
+        <div><strong>Drag the scene</strong><span>Look</span></div>
+        <div><strong>Viewpoint menu</strong><span>Jump to a room</span></div>
       </div>
       <button id="start-btn">Enter Apartment 106</button>
     </div>

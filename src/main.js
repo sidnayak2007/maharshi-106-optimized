@@ -21,17 +21,34 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
 const EYE_HEIGHT = 1.58;
 
 const highQuality = new URLSearchParams(window.location.search).get('quality') === 'high';
+const compactView = matchMedia('(max-width: 740px), (pointer: coarse)');
+const facadeSky = new THREE.Color(0xb7c4cb);
+const indoorSky = scene.background;
 
 const resolutionScales = [1, 0.85, 0.70, 0.55];
 let resolutionLevel = 0;
 
 function renderPixelRatio(width, height) {
-  const pixelBudget = 1280 * 720;
-  if (highQuality) return Math.min(window.devicePixelRatio, 1.35);
-  return Math.min(window.devicePixelRatio, 1, Math.sqrt(pixelBudget / (width * height))) * resolutionScales[resolutionLevel];
+  const compact = compactView.matches;
+  if (highQuality && !compact) return Math.min(window.devicePixelRatio, 1.35);
+  const pixelBudget = compact ? (highQuality ? 850000 : 460000) : 1280 * 720;
+  const maxDensity = compact ? (highQuality ? 1.2 : 0.95) : 1;
+  return Math.min(window.devicePixelRatio, maxDensity, Math.sqrt(pixelBudget / (width * height))) * resolutionScales[resolutionLevel];
 }
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    antialias: highQuality || !compactView.matches,
+    powerPreference: 'high-performance'
+  });
+} catch (error) {
+  const startButton = document.getElementById('start-btn');
+  startButton.disabled = true;
+  startButton.textContent = '3D rendering is unavailable';
+  document.querySelector('#overlay .card p').textContent = 'Open the walkthrough in a browser with WebGL 2 enabled.';
+  throw error;
+}
 renderer.setPixelRatio(renderPixelRatio(window.innerWidth, window.innerHeight));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -431,6 +448,9 @@ function toggleNearestDoor() {
 
 const presetButtons = Array.from(document.querySelectorAll('#presets button'));
 const presetKeys = Object.keys(PRESETS);
+const viewpointSelect = document.getElementById('viewpoint-select');
+const viewpointOptions = presetButtons.map((button) => new Option(button.textContent, button.dataset.preset));
+viewpointSelect.replaceChildren(...viewpointOptions);
 let currentPresetIndex = 0;
 let activeView = 'entry';
 
@@ -442,8 +462,8 @@ function applyPreset(name) {
   requestRender();
   playerFloorY = name === 'parking' || name === 'exterior' ? -2.88 : 0;
   camera.position.copy(p.pos);
-  camera.fov = p.fov ?? 64;
-  camera.updateProjectionMatrix();
+  viewpointSelect.value = name;
+  adjustCameraProjection();
   yaw = p.yaw;
   pitch = p.pitch;
   if (name === 'washroom') {
@@ -471,6 +491,8 @@ function applyPreset(name) {
   });
 }
 
+viewpointSelect.addEventListener('change', () => applyPreset(viewpointSelect.value));
+
 presetButtons.forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -484,6 +506,19 @@ presetButtons.forEach((btn) => {
 const overlay = document.getElementById('overlay');
 const startBtn = document.getElementById('start-btn');
 const roomLabel = document.getElementById('room-label');
+const hud = document.getElementById('hud');
+const touchStick = document.getElementById('touch-stick');
+const stickThumb = touchStick.querySelector('span');
+const torchButton = document.getElementById('touch-flashlight');
+const lightsButton = document.getElementById('touch-lights');
+const touchMove = new THREE.Vector2();
+let stickPointer = null;
+let lookPointer = null;
+let stickCenterX = 0;
+let stickCenterY = 0;
+let stickRadius = 1;
+let lookX = 0;
+let lookY = 0;
 
 let pointerLocked = false;
 let isDragging = false;
@@ -501,19 +536,21 @@ function safeRequestPointerLock() {
   }
 }
 
-function requestWalkthroughLock() {
+function requestWalkthroughLock(isTouch) {
   overlay.classList.add('hidden');
+  overlay.inert = true;
+  hud.classList.add('playing');
   requestRender();
-  safeRequestPointerLock();
+  if (!isTouch && !compactView.matches) safeRequestPointerLock();
 }
 
 startBtn.addEventListener('click', (e) => {
   e.stopPropagation();
-  requestWalkthroughLock();
+  requestWalkthroughLock(e.pointerType === 'touch');
 });
 
-renderer.domElement.addEventListener('click', () => {
-  if (!pointerLocked && overlay.classList.contains('hidden')) {
+renderer.domElement.addEventListener('click', (e) => {
+  if (e.pointerType !== 'touch' && !compactView.matches && !pointerLocked && overlay.classList.contains('hidden')) {
     safeRequestPointerLock();
   }
 });
@@ -549,12 +586,93 @@ window.addEventListener('mouseup', () => {
   isDragging = false;
 });
 
-const hud = document.getElementById('hud');
+function handleTouchLook(event) {
+  if (event.pointerId !== lookPointer) return;
+  yaw -= (event.clientX - lookX) * 0.0055;
+  pitch = THREE.MathUtils.clamp(pitch - (event.clientY - lookY) * 0.0055, -1.42, 1.42);
+  lookX = event.clientX;
+  lookY = event.clientY;
+  requestRender();
+}
+
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'touch' || lookPointer !== null || !hud.classList.contains('playing')) return;
+  lookPointer = event.pointerId;
+  lookX = event.clientX;
+  lookY = event.clientY;
+  renderer.domElement.setPointerCapture(event.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', handleTouchLook);
+for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  renderer.domElement.addEventListener(eventName, (event) => {
+    if (event.pointerId === lookPointer) lookPointer = null;
+  });
+}
+
+function updateStick(event) {
+  if (event.pointerId !== stickPointer) return;
+  const dx = (event.clientX - stickCenterX) / stickRadius;
+  const dy = (event.clientY - stickCenterY) / stickRadius;
+  const distance = Math.hypot(dx, dy);
+  const visibleDistance = Math.max(1, distance);
+  stickThumb.style.translate = (dx / visibleDistance * stickRadius) + 'px ' + (dy / visibleDistance * stickRadius) + 'px';
+  if (distance <= 0.14) {
+    touchMove.set(0, 0);
+  } else {
+    const strength = (Math.min(distance, 1) - 0.14) / 0.86;
+    touchMove.set(dx / distance * strength, -dy / distance * strength);
+  }
+  requestRender();
+}
+function resetStick() {
+  stickPointer = null;
+  touchMove.set(0, 0);
+  stickThumb.style.translate = '';
+  requestRender();
+}
+
+touchStick.addEventListener('pointerdown', (event) => {
+  if (stickPointer !== null || event.button !== 0) return;
+  event.preventDefault();
+  const bounds = touchStick.getBoundingClientRect();
+  stickPointer = event.pointerId;
+  stickCenterX = bounds.left + bounds.width / 2;
+  stickCenterY = bounds.top + bounds.height / 2;
+  stickRadius = Math.max(1, bounds.width * 0.33);
+  touchStick.setPointerCapture(event.pointerId);
+  updateStick(event);
+});
+touchStick.addEventListener('pointermove', updateStick);
+for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  touchStick.addEventListener(eventName, (event) => {
+    if (event.pointerId === stickPointer) resetStick();
+  });
+}
+
+function toggleRoomLights() {
+  setInteriorLights(!interiorLightsOn);
+  lightsButton.setAttribute('aria-pressed', String(interiorLightsOn));
+  requestRender();
+}
+
+function toggleTorch() {
+  toggleFlashlight();
+  torchButton.setAttribute('aria-pressed', String(flashlightOn));
+  requestRender();
+}
+
+document.getElementById('touch-door').addEventListener('click', () => {
+  toggleNearestDoor();
+  requestRender();
+});
+torchButton.addEventListener('click', toggleTorch);
+lightsButton.addEventListener('click', toggleRoomLights);
+
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
   const code = e.code;
-  if (!overlay.classList.contains('hidden') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!overlay.classList.contains('hidden') || e.target === viewpointSelect || e.ctrlKey || e.altKey || e.metaKey) return;
   if (movementKeys.has(code)) {
     e.preventDefault();
     keys.add(code);
@@ -562,8 +680,8 @@ window.addEventListener('keydown', (e) => {
   requestRender();
   if (e.repeat) return;
   if (code === 'KeyE') toggleNearestDoor();
-  if (code === 'KeyF') toggleFlashlight();
-  if (code === 'KeyL') setInteriorLights(!interiorLightsOn);
+  if (code === 'KeyF') toggleTorch();
+  if (code === 'KeyL') toggleRoomLights();
   if (code === 'KeyH') hud.classList.toggle('minimal');
   if (code === 'BracketRight') {
     applyPreset(presetKeys[(currentPresetIndex + 1) % presetKeys.length]);
@@ -592,6 +710,8 @@ document.addEventListener('visibilitychange', () => {
 function clearMovement() {
   keys.clear();
   isDragging = false;
+  lookPointer = null;
+  resetStick();
 }
 
 // Circle-vs-AABB collision resolution (level-aware for 1st floor vs Ground Stilt Parking)
@@ -809,8 +929,8 @@ function animate(now) {
   camera.quaternion.setFromEuler(_euler);
 
   // Movement vector
-  let moveZ = 0;
-  let moveX = 0;
+  let moveZ = touchMove.y;
+  let moveX = touchMove.x;
   if (keys.has('KeyW') || keys.has('ArrowUp')) moveZ += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) moveZ -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) moveX -= 1;
@@ -828,7 +948,7 @@ function animate(now) {
       .set(0, 0, 0)
       .addScaledVector(forward, moveZ)
       .addScaledVector(right, moveX)
-      .normalize()
+      .clampLength(0, 1)
       .multiplyScalar(speed * dt);
 
     camera.position.x += _step.x;
@@ -878,6 +998,7 @@ function animate(now) {
   }
 
   // Street daylight fades as the player leaves the open parking level.
+  scene.background = playerFloorY < -2.2 && camera.position.x > 5.45 ? facadeSky : indoorSky;
   const parkingLightBlend = THREE.MathUtils.smoothstep(-playerFloorY, 0.35, 2.35);
   parkingStreetLight.visible = parkingLightBlend > 0;
   parkingStreetLight.intensity = 1.6 * parkingLightBlend;
@@ -898,16 +1019,26 @@ function animate(now) {
   else previousFrame = null;
 }
 
-window.addEventListener('resize', () => {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  camera.aspect = w / h;
+function adjustCameraProjection() {
+  const preferredFov = PRESETS[presetKeys[currentPresetIndex]].fov ?? 64;
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const portraitFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / aspect));
+  camera.aspect = aspect;
+  camera.fov = compactView.matches ? Math.min(92, Math.max(preferredFov, portraitFov)) : preferredFov;
   camera.updateProjectionMatrix();
+}
+
+function resizeWalkthrough() {
+  const w = window.innerWidth;
+  const h = Math.max(1, window.innerHeight);
+  adjustCameraProjection();
   renderer.setPixelRatio(renderPixelRatio(w, h));
   renderer.setSize(w, h);
   composer?.setPixelRatio(renderer.getPixelRatio());
   composer?.setSize(w, h);
   requestRender();
-});
+}
+window.addEventListener('resize', resizeWalkthrough);
+compactView.addEventListener('change', resizeWalkthrough);
 
 applyPreset('entry');
