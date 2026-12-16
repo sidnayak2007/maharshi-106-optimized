@@ -5,6 +5,8 @@ import {
   createDustyTileFloorTexture,
   createGraniteSkirtingTexture,
   createStainedGlassTexture,
+  createEntryPlasterTexture,
+  createDiningGlassTexture,
   createPoojaTilesTexture,
   createDoorWoodTexture,
   createDoor106PlaqueTexture,
@@ -55,6 +57,13 @@ export function buildArchitecture(scene) {
   const matCreamWest = new THREE.MeshStandardMaterial({ map: creamWestTex, bumpMap: plasterBump, bumpScale: 0.005, roughness: 0.92, envMapIntensity: 0.25 });
   const matMustard = new THREE.MeshStandardMaterial({ map: mustardPlainTex, bumpMap: plasterBump, bumpScale: 0.005, roughness: 0.88, envMapIntensity: 0.30 });
   const matMustardLiving = new THREE.MeshStandardMaterial({ map: mustardLivingTex, bumpMap: plasterBump, bumpScale: 0.005, roughness: 0.90, envMapIntensity: 0.28 });
+  const matEntryPlaster = new THREE.MeshStandardMaterial({
+    map: createEntryPlasterTexture(),
+    bumpMap: plasterBump,
+    bumpScale: 0.008,
+    roughness: 0.96,
+    envMapIntensity: 0.24
+  });
   const matCorridorWall = new THREE.MeshStandardMaterial({ color: 0x76746e, bumpMap: plasterBump, bumpScale: 0.006, roughness: 0.94, envMapIntensity: 0.25 });
   const matCeiling = new THREE.MeshStandardMaterial({ color: 0xd8d3c8, bumpMap: plasterBump, bumpScale: 0.004, roughness: 0.92, envMapIntensity: 0.22 });
   const matSkirting = new THREE.MeshStandardMaterial({ map: skirtingTex, roughness: 0.36, metalness: 0.06, envMapIntensity: 0.75 });
@@ -80,9 +89,9 @@ export function buildArchitecture(scene) {
   const matStainedGlass = new THREE.MeshStandardMaterial({
     map: stainedGlassTex,
     emissiveMap: stainedGlassTex,
-    emissive: new THREE.Color(0xffdcb8),
-    emissiveIntensity: 0.65,
-    roughness: 0.35
+    emissive: new THREE.Color(0xffdbc0),
+    emissiveIntensity: 0.38,
+    roughness: 0.27
   });
 
   // Helper to place box wall/slab + optional collider
@@ -312,7 +321,20 @@ export function buildArchitecture(scene) {
   for (let i = 0; i < wPos.count; i++) {
     wUv.setXY(i, (wPos.getX(i) + 2.20) / 4.55, wPos.getY(i) / 3.00);
   }
-  const westWallMesh = new THREE.Mesh(westExtrude, matCreamWest);
+  // Local +Z faces the corridor after the wall is rotated into place.
+  const normals = westExtrude.attributes.normal;
+  westExtrude.clearGroups();
+  let start = 0;
+  let materialIndex = normals.getZ(0) > 0.99 ? 1 : 0;
+  for (let i = 3; i < normals.count; i += 3) {
+    const nextIndex = normals.getZ(i) > 0.99 ? 1 : 0;
+    if (materialIndex === nextIndex) continue;
+    westExtrude.addGroup(start, i - start, materialIndex);
+    start = i;
+    materialIndex = nextIndex;
+  }
+  westExtrude.addGroup(start, normals.count - start, materialIndex);
+  const westWallMesh = new THREE.Mesh(westExtrude, [matCreamWest, matEntryPlaster]);
   westWallMesh.rotation.y = -Math.PI / 2;
   westWallMesh.position.set(-2.60, 0, 0);
   westWallMesh.castShadow = true;
@@ -459,10 +481,13 @@ export function buildArchitecture(scene) {
   addSkirting(0.02, 3.05, 4.39, 0.425);
 
   // Dark arched iron grilles sit in front of the backlit window panes.
+  const diningGlass = createDiningGlassTexture();
   const diningPane = new THREE.MeshStandardMaterial({
+    map: diningGlass,
+    emissiveMap: diningGlass,
     color: 0x9ba6aa,
-    emissive: 0xdce7f3,
-    emissiveIntensity: 0.82,
+    emissive: 0xeaf1f5,
+    emissiveIntensity: 1.08,
     roughness: 0.76
   });
   makeBox(0.10, 0.06, 1.84, 4.42, 0.72, 0.40, matYellowFrame);

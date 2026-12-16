@@ -35,7 +35,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(renderPixelRatio(window.innerWidth, window.innerHeight));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = highQuality ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -82,7 +82,9 @@ windowDaylight.castShadow = true;
 const daylightShadowSize = highQuality ? 2048 : 1024;
 windowDaylight.shadow.mapSize.set(daylightShadowSize, daylightShadowSize);
 windowDaylight.shadow.bias = -0.0012;
-windowDaylight.shadow.normalBias = 0.025;
+windowDaylight.shadow.normalBias = 0.018;
+windowDaylight.shadow.radius = 2.8;
+windowDaylight.shadow.intensity = 0.70;
 scene.add(windowDaylight, windowDaylight.target);
 
 const windowBounce = new THREE.PointLight(0xeef4fa, 0.85, 7.0, 1.45);
@@ -108,7 +110,7 @@ livingFill.position.set(-0.65, 2.40, 0.15);
 scene.add(livingFill);
 
 // Exterior Corridor Moody Angled Light (casting diagonal railing/frame shadows like Image 1)
-const corridorLight = new THREE.SpotLight(0xd2dde8, 9.5, 9.0, Math.PI * 0.38, 0.45, 1.3);
+const corridorLight = new THREE.SpotLight(0xc3d9ee, 8.0, 9.0, Math.PI * 0.38, 0.57, 1.3);
 corridorLight.position.set(-5.25, 2.75, 1.25);
 corridorLight.target.position.set(-2.75, 0.80, 0.05);
 corridorLight.castShadow = true;
@@ -264,9 +266,10 @@ function toggleFlashlight() {
 // =========================================================================
 const PRESETS = {
   entry: {
-    pos: new THREE.Vector3(-4.25, 1.54, 1.38),
-    yaw: -1.40,
-    pitch: -0.04,
+    pos: new THREE.Vector3(-4.48, 1.54, 0.90),
+    yaw: -1.74,
+    pitch: -0.13,
+    fov: 70,
     btnIndex: 0
   },
   living: {
@@ -282,9 +285,10 @@ const PRESETS = {
     btnIndex: 2
   },
   dining: {
-    pos: new THREE.Vector3(1.36, EYE_HEIGHT, 0.42),
+    pos: new THREE.Vector3(1.07, EYE_HEIGHT, 0.42),
     yaw: -Math.PI / 2,
-    pitch: -0.03,
+    pitch: -0.075,
+    fov: 69,
     btnIndex: 3
   },
   cupboard: {
@@ -431,6 +435,8 @@ function applyPreset(name) {
   requestRender();
   playerFloorY = name === 'parking' ? -2.88 : 0;
   camera.position.copy(p.pos);
+  camera.fov = p.fov ?? 64;
+  camera.updateProjectionMatrix();
   yaw = p.yaw;
   pitch = p.pitch;
   if (name === 'washroom') {

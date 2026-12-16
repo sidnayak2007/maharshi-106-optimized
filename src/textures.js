@@ -287,44 +287,107 @@ export const createGraniteSkirtingTexture = sharedTexture(() => {
   return finalizeTexture(canvas, { repeatX: 6, repeatY: 1 });
 });
 
+function seedTexture(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+export function createEntryPlasterTexture() {
+  const { canvas, ctx } = makeCanvas(1024, 768);
+  const paint = ctx.createLinearGradient(0, 0, 0, 768);
+  paint.addColorStop(0, '#62676a');
+  paint.addColorStop(0.55, '#737979');
+  paint.addColorStop(1, '#515b5e');
+  ctx.fillStyle = paint;
+  ctx.fillRect(0, 0, 1024, 768);
+  drawGrimeBlobs(ctx, [
+    { x: 256, y: 601, r: 270, sx: 1.45, sy: 0.43, color: 'rgba(29,33,30,.42)' },
+    { x: 701, y: 675, r: 263, sx: 1.5, sy: 0.42, color: 'rgba(31,32,26,.39)' },
+    { x: 327, y: 182, r: 183, sx: 1.22, sy: 0.76, color: 'rgba(149,158,150,.24)' },
+    { x: 862, y: 456, r: 128, sx: 0.30, sy: 1.65, color: 'rgba(46,42,31,.28)' }
+  ]);
+  const next = seedTexture(106);
+  for (let i = 0; i < 1850; i++) {
+    const x = next() * 1024;
+    const y = next() * 768;
+    const chip = next();
+    ctx.fillStyle = i % 3 ? 'rgba(32,36,32,.15)' : 'rgba(183,185,171,.22)';
+    ctx.fillRect(x, y, 0.8 + chip * 2.3, 0.7 + next() * (i < 140 ? 12 : 2));
+  }
+  return finalizeTexture(canvas);
+}
+
 export function createStainedGlassTexture() {
-  const { canvas, ctx } = makeCanvas(1024, 512);
-  ctx.fillStyle = '#221410';
-  ctx.fillRect(0, 0, 1024, 512);
-
-  const palette = ['#e88a68', '#f2bd57', '#67a6d1', '#d95b72', '#f3dfc1', '#a46cb5', '#d97834'];
-  // Draw bold stained glass mosaic patches matching Image 1
-  for (let i = 0; i < 130; i++) {
-    const cx = Math.random() * 1024;
-    const cy = Math.random() * 512;
-    const rw = 26 + Math.random() * 68;
-    const rh = 24 + Math.random() * 60;
-    ctx.fillStyle = palette[i % palette.length];
-    ctx.strokeStyle = '#180f0c';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    if (i % 4 === 0) {
-      ctx.arc(cx, cy, rw * 0.45, 0, Math.PI * 2);
-    } else {
-      ctx.moveTo(cx - rw * 0.5, cy - rh * 0.3);
-      ctx.quadraticCurveTo(cx, cy - rh * 0.7, cx + rw * 0.5, cy);
-      ctx.quadraticCurveTo(cx + rw * 0.2, cy + rh * 0.6, cx - rw * 0.4, cy + rh * 0.4);
-      ctx.closePath();
+  const width = 768;
+  const height = 768;
+  const { canvas, ctx } = makeCanvas(width, height);
+  const next = seedTexture(928);
+  const palette = ['#b75d51', '#ce875a', '#dbaa71', '#92778f', '#487988', '#99635d', '#b2754a', '#d7b49c'];
+  const columns = 19;
+  const rows = 21;
+  const vertices = Array.from({ length: rows + 1 }, (_, row) =>
+    Array.from({ length: columns + 1 }, (_, column) => [
+      (column + (column && column < columns ? (next() - 0.5) * 0.58 : 0)) * width / columns,
+      (row + (row && row < rows ? (next() - 0.5) * 0.65 : 0)) * height / rows
+    ])
+  );
+  ctx.fillStyle = '#221719';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = '#2c2221';
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const topLeft = vertices[row][column];
+      const topRight = vertices[row][column + 1];
+      const bottomLeft = vertices[row + 1][column];
+      const bottomRight = vertices[row + 1][column + 1];
+      const facets = (row + column) % 3
+        ? [[topLeft, topRight, bottomRight, bottomLeft]]
+        : [[topLeft, topRight, bottomLeft], [topRight, bottomRight, bottomLeft]];
+      for (const facet of facets) {
+        const base = palette[Math.floor(next() * palette.length)];
+        const gradient = ctx.createLinearGradient(topLeft[0], topLeft[1], bottomRight[0], bottomRight[1]);
+        gradient.addColorStop(0, base);
+        gradient.addColorStop(1, palette[Math.floor(next() * palette.length)]);
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.moveTo(...facet[0]);
+        facet.slice(1).forEach((vertex) => ctx.lineTo(...vertex));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
-    ctx.fill();
-    ctx.stroke();
   }
-
-  // Concentric motif rings visible in Image 1
-  for (const ring of [{ x: 180, y: 410 }, { x: 510, y: 240 }, { x: 820, y: 390 }]) {
-    ctx.strokeStyle = '#140c09';
-    ctx.lineWidth = 6;
-    ctx.fillStyle = '#f2bd57';
-    ctx.beginPath(); ctx.arc(ring.x, ring.y, 44, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#d95b72';
-    ctx.beginPath(); ctx.arc(ring.x, ring.y, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  for (const [x, y, radius] of [[151, 320, 43], [343, 112, 41], [644, 275, 48], [458, 337, 39]]) {
+    for (const [scale, color] of [[1, '#c78a56'], [0.73, '#824f68'], [0.42, '#628e92']]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius * scale, radius * scale * 0.83, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
+  addNoise(ctx, width, height, 0.055, 6800);
+  return finalizeTexture(canvas);
+}
 
+export function createDiningGlassTexture() {
+  const { canvas, ctx } = makeCanvas(192, 256);
+  const light = ctx.createLinearGradient(0, 0, 0, 256);
+  light.addColorStop(0, '#eef0eb');
+  light.addColorStop(0.5, '#ccd5d8');
+  light.addColorStop(1, '#a6b4ba');
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, 192, 256);
+  drawGrimeBlobs(ctx, [
+    { x: 42, y: 192, r: 50, sx: 0.68, sy: 0.98, color: 'rgba(117,120,109,.13)' },
+    { x: 145, y: 230, r: 45, sx: 0.91, sy: 0.74, color: 'rgba(103,128,133,.21)' }
+  ]);
+  addNoise(ctx, 192, 256, 0.033, 1800);
   return finalizeTexture(canvas);
 }
 
