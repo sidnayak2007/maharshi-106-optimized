@@ -11,7 +11,7 @@ import {
 export function buildFixtures(scene) {
   const group = new THREE.Group();
 
-  const matMaroon = new THREE.MeshStandardMaterial({ color: 0x6b1d26, roughness: 0.68 });
+  const matMaroon = new THREE.MeshStandardMaterial({ map: createDoorWoodTexture('#58252b', true), roughness: 0.74 });
   const matDarkWood = new THREE.MeshStandardMaterial({ map: createDoorWoodTexture('#331c13', false), roughness: 0.65 });
   const matFan = new THREE.MeshStandardMaterial({ color: 0x1b1918, roughness: 0.45, metalness: 0.5 });
   const matIron = new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 0.55, metalness: 0.65 });

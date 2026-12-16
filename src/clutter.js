@@ -84,22 +84,29 @@ export function buildClutter(scene) {
   }
   group.add(cableBundle);
 
-  // Scattered 3D plaster chips, dust clumps & dry bits across Living & Dining floors
-  const chipMat = new THREE.MeshStandardMaterial({ color: 0x3b3228, roughness: 0.95 });
-  const flakeMat = new THREE.MeshStandardMaterial({ color: 0xa39784, roughness: 0.92 });
-  for (let i = 0; i < 95; i++) {
-    const inDining = i > 58;
-    const x = inDining ? 1.5 + Math.random() * 2.7 : -2.3 + Math.random() * 3.3;
-    const z = inDining ? -0.9 + Math.random() * 2.6 : -2.0 + Math.random() * 4.0;
-    const s = 0.008 + Math.random() * 0.022;
-    const chip = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(s, 0),
-      Math.random() > 0.3 ? chipMat : flakeMat
-    );
-    chip.scale.set(1.3, 0.35, 1.0);
-    chip.position.set(x, 0.005, z);
-    chip.rotation.y = Math.random() * Math.PI * 2;
-    group.add(chip);
+  // A few irregular flakes sit above the dusty tile material. Batch each room separately.
+  const chipGeometry = new THREE.DodecahedronGeometry(1, 0);
+  const chipMaterial = new THREE.MeshStandardMaterial({ roughness: 0.94 });
+  const chip = new THREE.Object3D();
+  const color = new THREE.Color();
+  const chipZones = [
+    { x: -2.3, z: -2.0, width: 3.3, depth: 4.0, count: 28 },
+    { x: 1.5, z: -0.9, width: 2.7, depth: 2.6, count: 19 }
+  ];
+  for (const zone of chipZones) {
+    const batch = new THREE.InstancedMesh(chipGeometry, chipMaterial, zone.count);
+    for (let i = 0; i < zone.count; i++) {
+      const size = 0.004 + Math.random() * 0.014;
+      chip.position.set(zone.x + Math.random() * zone.width, 0.003, zone.z + Math.random() * zone.depth);
+      chip.rotation.y = Math.random() * Math.PI * 2;
+      chip.scale.set(size * 1.6, size * 0.21, size);
+      chip.updateMatrix();
+      batch.setMatrixAt(i, chip.matrix);
+      batch.setColorAt(i, color.setHex(i % 4 === 0 ? 0xa39784 : 0x6c5d4e));
+    }
+    batch.computeBoundingSphere();
+    batch.receiveShadow = true;
+    group.add(batch);
   }
 
   // =========================================================================
@@ -170,7 +177,7 @@ export function buildClutter(scene) {
   // =========================================================================
   // 5. FLOATING DUST MOTES (subtle atmospheric particles)
   // =========================================================================
-  const moteCount = 320;
+  const moteCount = 96;
   const motePositions = new Float32Array(moteCount * 3);
   for (let i = 0; i < moteCount; i++) {
     motePositions[i * 3 + 0] = -2.4 + Math.random() * 6.6;
@@ -181,9 +188,9 @@ export function buildClutter(scene) {
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
   const moteMat = new THREE.PointsMaterial({
     color: 0xffe8c2,
-    size: 0.014,
+    size: 0.009,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.17,
     depthWrite: false
   });
   const dustMotes = new THREE.Points(moteGeo, moteMat);

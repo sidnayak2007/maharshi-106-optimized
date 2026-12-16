@@ -22,10 +22,13 @@ const EYE_HEIGHT = 1.58;
 
 const highQuality = new URLSearchParams(window.location.search).get('quality') === 'high';
 
+const resolutionScales = [1, 0.85, 0.70, 0.55];
+let resolutionLevel = 0;
+
 function renderPixelRatio(width, height) {
   const pixelBudget = 1280 * 720;
   if (highQuality) return Math.min(window.devicePixelRatio, 1.35);
-  return Math.min(window.devicePixelRatio, 1, Math.sqrt(pixelBudget / (width * height)));
+  return Math.min(window.devicePixelRatio, 1, Math.sqrt(pixelBudget / (width * height))) * resolutionScales[resolutionLevel];
 }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -36,14 +39,16 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 0.90;
 app.appendChild(renderer.domElement);
 
 // Physically-Based Image-Based Lighting (IBL) for realistic tile/chrome/glass reflections
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
-const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+const roomEnvironment = new RoomEnvironment();
+const envTexture = pmremGenerator.fromScene(roomEnvironment, 0.04).texture;
+roomEnvironment.dispose();
 scene.environment = envTexture;
-scene.environmentIntensity = 0.42;
+scene.environmentIntensity = 0.34;
 pmremGenerator.dispose();
 
 // =========================================================================
@@ -61,7 +66,7 @@ const {
   gateCollider
 } = buildArchitecture(scene);
 const { sconceGlassMats } = buildFixtures(scene);
-const { dustMotes } = buildClutter(scene);
+buildClutter(scene);
 
 // =========================================================================
 // LIGHTING (Natural Window Daylight + Corridor Shadows + Flashlight + Sconces)
@@ -80,7 +85,7 @@ windowDaylight.shadow.bias = -0.0012;
 windowDaylight.shadow.normalBias = 0.025;
 scene.add(windowDaylight, windowDaylight.target);
 
-const windowBounce = new THREE.PointLight(0xeef4fa, 2.0, 8.0, 1.45);
+const windowBounce = new THREE.PointLight(0xeef4fa, 0.85, 7.0, 1.45);
 windowBounce.position.set(3.85, 1.75, 0.40);
 scene.add(windowBounce);
 
@@ -98,7 +103,7 @@ kitchenFill.position.set(3.35, 2.25, 2.85);
 scene.add(kitchenFill);
 
 // Living Room Soft Ambient Bounce (kept subtle so shadows & corners stay rich)
-const livingFill = new THREE.PointLight(0xf3ead8, 1.15, 7.5, 1.5);
+const livingFill = new THREE.PointLight(0xf3ead8, 0.30, 6.0, 1.5);
 livingFill.position.set(-0.65, 2.40, 0.15);
 scene.add(livingFill);
 
@@ -137,7 +142,7 @@ stairLowerFill.position.set(0.15, -0.35, 4.05);
 scene.add(stairLowerFill);
 
 // Ground-Floor Stilt Parking Daylight & Garage Lights
-const parkingStreetLight = new THREE.DirectionalLight(0xfff5e4, 1.6);
+const parkingStreetLight = new THREE.DirectionalLight(0xfff5e4, 0);
 parkingStreetLight.position.set(10.0, 0.5, 1.5);
 parkingStreetLight.target.position.set(-4.0, -2.8, 2.5);
 scene.add(parkingStreetLight, parkingStreetLight.target);
@@ -235,7 +240,7 @@ function setInteriorLights(on) {
     mat.emissiveIntensity = on ? 0.35 : 0.02;
   }
 }
-setInteriorLights(true);
+setInteriorLights(false);
 
 // Handheld Flashlight attached to Camera ('F' key)
 const flashlight = new THREE.SpotLight(0xfff2d6, 0, 13, Math.PI * 0.22, 0.48, 1.2);
@@ -263,8 +268,8 @@ const PRESETS = {
   },
   living: {
     pos: new THREE.Vector3(-1.65, EYE_HEIGHT, 1.85),
-    yaw: -0.82,
-    pitch: -0.05,
+    yaw: -0.93,
+    pitch: -0.04,
     btnIndex: 1
   },
   yellowWall: {
@@ -388,27 +393,39 @@ function setGateOpen(open) {
 }
 
 function toggleNearestDoor() {
-  if (camera.position.x < -2.60 && camera.position.z > 1.35 && playerFloorY > -1.0) {
-    setGateOpen(!gateOpen);
-  } else if (camera.position.x > 2.55 && camera.position.z > -3.15 && camera.position.z < -1.05) {
-    setAttachedDoor(!attachedOpen);
-  } else if (camera.position.x > 1.05 && camera.position.z < -2.15) {
-    setBedroomDoor(!bedroomOpen);
-  } else if (camera.position.x > 0.45 && camera.position.z > -3.45 && camera.position.z < -2.15) {
-    setBedroomDoor(!bedroomOpen);
-  } else {
-    setWashroomDoor(!washroomOpen);
+  if (playerFloorY < -0.7) return;
+  const { x, z } = camera.position;
+  const doors = [
+    [gateCollider, () => setGateOpen(!gateOpen)],
+    [attachedDoorCollider, () => setAttachedDoor(!attachedOpen)],
+    [bedroomDoorCollider, () => setBedroomDoor(!bedroomOpen)],
+    [washroomDoorCollider, () => setWashroomDoor(!washroomOpen)]
+  ];
+  let closest = null;
+  let distance = 1.15;
+  for (const [bounds, toggle] of doors) {
+    const dx = x - THREE.MathUtils.clamp(x, bounds.minX, bounds.maxX);
+    const dz = z - THREE.MathUtils.clamp(z, bounds.minZ, bounds.maxZ);
+    const toDoor = Math.hypot(dx, dz);
+    if (toDoor < distance) {
+      closest = toggle;
+      distance = toDoor;
+    }
   }
+  closest?.();
 }
 
 const presetButtons = Array.from(document.querySelectorAll('#presets button'));
 const presetKeys = Object.keys(PRESETS);
 let currentPresetIndex = 0;
+let activeView = 'entry';
 
 function applyPreset(name) {
   const p = PRESETS[name];
   if (!p) return;
   currentPresetIndex = p.btnIndex;
+  activeView = name;
+  requestRender();
   playerFloorY = name === 'parking' ? -2.88 : 0;
   camera.position.copy(p.pos);
   yaw = p.yaw;
@@ -417,18 +434,25 @@ function applyPreset(name) {
     setWashroomDoor(true);
     washroomDoorAngle = 1.48;
     washroomDoorPivot.rotation.y = 1.48;
+    renderer.shadowMap.needsUpdate = true;
   }
   if (name === 'bedroom') {
     setBedroomDoor(true);
     bedroomDoorAngle = -1.48;
     bedroomDoorPivot.rotation.y = -1.48;
+    renderer.shadowMap.needsUpdate = true;
   }
   if (name === 'attachedWashroom') {
     setAttachedDoor(true);
     attachedDoorAngle = -1.48;
     attachedDoorPivot.rotation.y = -1.48;
+    renderer.shadowMap.needsUpdate = true;
   }
-  presetButtons.forEach((b, i) => b.classList.toggle('active', i === p.btnIndex));
+  presetButtons.forEach((button, index) => {
+    const selected = index === p.btnIndex;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
 }
 
 presetButtons.forEach((btn) => {
@@ -463,6 +487,7 @@ function safeRequestPointerLock() {
 
 function requestWalkthroughLock() {
   overlay.classList.add('hidden');
+  requestRender();
   safeRequestPointerLock();
 }
 
@@ -486,6 +511,7 @@ document.addEventListener('mousemove', (e) => {
     yaw -= e.movementX * 0.0022;
     pitch -= e.movementY * 0.0022;
     pitch = Math.max(-1.42, Math.min(1.42, pitch));
+    requestRender();
   } else if (isDragging) {
     const dx = e.clientX - lastMouseX;
     const dy = e.clientY - lastMouseY;
@@ -494,6 +520,7 @@ document.addEventListener('mousemove', (e) => {
     yaw -= dx * 0.004;
     pitch -= dy * 0.004;
     pitch = Math.max(-1.42, Math.min(1.42, pitch));
+    requestRender();
   }
 });
 
@@ -507,10 +534,17 @@ window.addEventListener('mouseup', () => {
 });
 
 const hud = document.getElementById('hud');
+const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
   const code = e.code;
-  keys.add(code);
+  if (!overlay.classList.contains('hidden') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (movementKeys.has(code)) {
+    e.preventDefault();
+    keys.add(code);
+  }
+  requestRender();
+  if (e.repeat) return;
   if (code === 'KeyE') toggleNearestDoor();
   if (code === 'KeyF') toggleFlashlight();
   if (code === 'KeyL') setInteriorLights(!interiorLightsOn);
@@ -533,6 +567,16 @@ window.addEventListener('keydown', (e) => {
   if (code === 'Digit0') applyPreset('bedroom');
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', clearMovement);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearMovement();
+  else requestRender();
+});
+
+function clearMovement() {
+  keys.clear();
+  isDragging = false;
+}
 
 // Circle-vs-AABB collision resolution (level-aware for 1st floor vs Ground Stilt Parking)
 const PLAYER_RADIUS = 0.22;
@@ -552,10 +596,19 @@ function resolveCollisions(pos) {
     const dz = pos.z - closestZ;
     const distSq = dx * dx + dz * dz;
     if (distSq < PLAYER_RADIUS * PLAYER_RADIUS) {
-      const dist = Math.sqrt(distSq) || 0.0001;
-      const overlap = PLAYER_RADIUS - dist;
-      pos.x += (dx / dist) * overlap;
-      pos.z += (dz / dist) * overlap;
+      if (distSq === 0) {
+        const sides = [pos.x - c.minX, c.maxX - pos.x, pos.z - c.minZ, c.maxZ - pos.z];
+        const side = sides.indexOf(Math.min(...sides));
+        if (side === 0) pos.x = c.minX - PLAYER_RADIUS;
+        if (side === 1) pos.x = c.maxX + PLAYER_RADIUS;
+        if (side === 2) pos.z = c.minZ - PLAYER_RADIUS;
+        if (side === 3) pos.z = c.maxZ + PLAYER_RADIUS;
+      } else {
+        const dist = Math.sqrt(distSq);
+        const overlap = PLAYER_RADIUS - dist;
+        pos.x += (dx / dist) * overlap;
+        pos.z += (dz / dist) * overlap;
+      }
     }
   }
   if (onGround) {
@@ -596,13 +649,14 @@ function updateFloorHeight(pos) {
 
 function detectRoom(pos) {
   if (playerFloorY < -2.2) return 'Ground Floor — Stilt Parking Lot';
+  if (activeView === 'staircase') return 'Building Staircase';
   if (pos.x < -4.70 && pos.z > 2.40) return 'Building Atrium Corridor';
   if (pos.x > -2.65 && pos.x < 1.05 && pos.z > 2.45) return 'Building Staircase';
   if (pos.x < -2.70 && pos.z > 2.40) {
     return gateOpen ? 'Staircase Landing (Press E to Lock Gate)' : 'Staircase Landing — Exterior Gate (Press E to Open)';
   }
   if (pos.x < -2.70) return 'Exterior Corridor — Door 106 (Maharshi)';
-  if (pos.x > 2.15 && pos.z > 1.95) return 'Kitchen';
+  if (activeView === 'kitchen' || (pos.x > 2.15 && pos.z > 1.95)) return 'Kitchen';
   if (pos.x > 2.82 && pos.z > -2.26 && pos.z < -1.10) return 'Attached Master Washroom';
   if (pos.x > 1.05 && pos.z < -2.20) return 'Master Bedroom (Press E near Washroom Door)';
   if (pos.x < -0.44 && pos.z < -2.20) return 'West Bedroom';
@@ -665,7 +719,6 @@ function markDynamicTree(obj) {
 }
 [
   camera,
-  dustMotes,
   washroomDoorPivot,
   bedroomDoorPivot,
   attachedDoorPivot,
@@ -683,18 +736,47 @@ scene.traverse((obj) => {
 // =========================================================================
 // ANIMATION LOOP
 // =========================================================================
-const clock = new THREE.Clock();
 const forward = new THREE.Vector3();
 const right = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _step = new THREE.Vector3();
 let bobPhase = 0;
 let lastRoomName = '';
+let framePending = false;
+let previousFrame = null;
+let frameAverage = 1000 / 60;
+let resolutionSamples = 0;
+let lastShadowRefresh = -Infinity;
+let shadowsPending = false;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-function animate() {
+function requestRender() {
+  if (framePending || document.hidden) return;
+  framePending = true;
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const elapsed = clock.elapsedTime;
+}
+
+function adaptResolution(frameMs) {
+  if (highQuality || frameMs < 5) return;
+  frameAverage += (Math.min(frameMs, 100) - frameAverage) * 0.12;
+  if (++resolutionSamples < 30) return;
+  resolutionSamples = 0;
+  const adjustment = frameAverage > 24 ? 1 : frameAverage < 17.4 ? -1 : 0;
+  const level = THREE.MathUtils.clamp(resolutionLevel + adjustment, 0, resolutionScales.length - 1);
+  if (level === resolutionLevel) return;
+  resolutionLevel = level;
+  renderer.setPixelRatio(renderPixelRatio(window.innerWidth, window.innerHeight));
+}
+
+function animate(now) {
+  framePending = false;
+  if (document.hidden) {
+    previousFrame = null;
+    return;
+  }
+  const frameMs = previousFrame === null ? 1000 / 60 : now - previousFrame;
+  previousFrame = now;
+  const dt = Math.min(frameMs / 1000, 0.05);
 
   // Apply look orientation
   _euler.set(pitch, yaw, 0, 'YXZ');
@@ -708,7 +790,10 @@ function animate() {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) moveX -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) moveX += 1;
 
-  if (moveZ !== 0 || moveX !== 0) {
+  const moving = moveZ !== 0 || moveX !== 0;
+  if (moving) {
+    activeView = null;
+    adaptResolution(frameMs);
     const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3.2 : 1.85;
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
     right.set(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
@@ -726,20 +811,12 @@ function animate() {
     resolveCollisions(camera.position);
 
     bobPhase += dt * (speed > 2.5 ? 11 : 7.5);
-    camera.position.y = playerFloorY + EYE_HEIGHT + Math.sin(bobPhase) * 0.022;
+    const bob = reducedMotion.matches ? 0 : Math.sin(bobPhase) * 0.019;
+    camera.position.y = playerFloorY + EYE_HEIGHT + bob;
   } else {
     const targetY = playerFloorY + EYE_HEIGHT;
-    camera.position.y += (targetY - camera.position.y) * 0.15;
+    camera.position.y += (targetY - camera.position.y) * (1 - Math.exp(-dt * 10));
   }
-
-  // Gentle floating dust motes
-  const mPos = dustMotes.geometry.attributes.position;
-  for (let i = 0; i < mPos.count; i++) {
-    let my = mPos.getY(i) + Math.sin(elapsed * 0.4 + i) * 0.0004;
-    if (my > 2.7) my = 0.25;
-    mPos.setY(i, my);
-  }
-  mPos.needsUpdate = true;
 
   // Smoothly animate doors & gate, updating cached shadow maps only while moving
   let shadowsDirty = false;
@@ -767,9 +844,15 @@ function animate() {
     gateSlidePivot.scale.x = gateScaleX;
     shadowsDirty = true;
   }
-  if (shadowsDirty) {
+  shadowsPending ||= shadowsDirty;
+  if (shadowsPending && (!shadowsDirty || now - lastShadowRefresh >= 85)) {
     renderer.shadowMap.needsUpdate = true;
+    shadowsPending = false;
+    lastShadowRefresh = now;
   }
+
+  // Street daylight fades as the player leaves the open parking level.
+  parkingStreetLight.intensity = 1.6 * THREE.MathUtils.smoothstep(-playerFloorY, 0, 2.88);
 
   const nextRoom = detectRoom(camera.position);
   if (nextRoom !== lastRoomName) {
@@ -778,6 +861,9 @@ function animate() {
   }
   if (composer) composer.render();
   else renderer.render(scene, camera);
+  const settling = Math.abs(camera.position.y - playerFloorY - EYE_HEIGHT) > 0.0005;
+  if (moving || settling || shadowsDirty || shadowsPending) requestRender();
+  else previousFrame = null;
 }
 
 window.addEventListener('resize', () => {
@@ -789,6 +875,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(w, h);
   composer?.setPixelRatio(renderer.getPixelRatio());
   composer?.setSize(w, h);
+  requestRender();
 });
 
-animate();
+applyPreset('entry');

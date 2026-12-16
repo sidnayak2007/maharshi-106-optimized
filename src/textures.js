@@ -1,5 +1,15 @@
 import * as THREE from 'three';
 
+// Share maps whose drawing parameters and UV settings are identical.
+function sharedTexture(draw) {
+  const cache = new Map();
+  return (...args) => {
+    const key = JSON.stringify(args);
+    if (!cache.has(key)) cache.set(key, draw(...args));
+    return cache.get(key);
+  };
+}
+
 function makeCanvas(w, h) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -17,7 +27,7 @@ function finalizeTexture(canvas, { repeatX = 1, repeatY = 1, srgb = true } = {})
   return tex;
 }
 
-export function createPlasterBumpMap(repeatX = 2, repeatY = 2) {
+export const createPlasterBumpMap = sharedTexture((repeatX = 2, repeatY = 2) => {
   const { canvas, ctx } = makeCanvas(512, 512);
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, 512, 512);
@@ -31,9 +41,9 @@ export function createPlasterBumpMap(repeatX = 2, repeatY = 2) {
     { x: 380, y: 360, r: 140, color: 'rgba(155,155,155,0.20)' }
   ]);
   return finalizeTexture(canvas, { repeatX, repeatY, srgb: false });
-}
+});
 
-export function createTileBumpMap(repeatX = 4, repeatY = 4, grid = 2) {
+export const createTileBumpMap = sharedTexture((repeatX = 4, repeatY = 4, grid = 2) => {
   const { canvas, ctx } = makeCanvas(512, 512);
   ctx.fillStyle = '#dadada';
   ctx.fillRect(0, 0, 512, 512);
@@ -46,7 +56,7 @@ export function createTileBumpMap(repeatX = 4, repeatY = 4, grid = 2) {
   }
   addNoise(ctx, 512, 512, 0.025, 1200);
   return finalizeTexture(canvas, { repeatX, repeatY, srgb: false });
-}
+});
 
 export function createConcreteBumpMap(repeatX = 6, repeatY = 6) {
   const { canvas, ctx } = makeCanvas(512, 512);
@@ -78,18 +88,33 @@ function addNoise(ctx, w, h, alpha = 0.05, count = 3500) {
 }
 
 function drawGrimeBlobs(ctx, blobs) {
-  for (const b of blobs) {
-    const grad = ctx.createRadialGradient(b.x, b.y, b.r * 0.1, b.x, b.y, b.r);
-    grad.addColorStop(0, b.color);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(b.x, b.y, b.r * (b.sx || 1), b.r * (b.sy || 1), 0, 0, Math.PI * 2);
-    ctx.fill();
+  for (const blob of blobs) {
+    ctx.save();
+    ctx.translate(blob.x, blob.y);
+    ctx.scale(blob.sx || 1, blob.sy || 1);
+    const gradient = ctx.createRadialGradient(0, 0, blob.r * 0.06, 0, 0, blob.r);
+    gradient.addColorStop(0, blob.color);
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(-blob.r, -blob.r, 2 * blob.r, 2 * blob.r);
+    ctx.restore();
   }
 }
 
-export function createCreamWallTexture(variant = 'plain') {
+function addPlasterMottling(ctx, strength) {
+  const baseY = [660, 716, 795, 861, 928, 970];
+  const blobs = Array.from({ length: 65 }, (_, i) => ({
+    x: Math.random() * 1024,
+    y: baseY[i % baseY.length] + Math.random() * 48,
+    r: 6 + Math.random() * 42,
+    sx: 0.65 + Math.random() * 1.25,
+    sy: 0.28 + Math.random() * 0.8,
+    color: i % 4 ? 'rgba(75,42,25,' + strength + ')' : 'rgba(244,219,176,' + strength * 0.66 + ')'
+  }));
+  drawGrimeBlobs(ctx, blobs);
+}
+
+export const createCreamWallTexture = sharedTexture((variant = 'plain') => {
   const { canvas, ctx } = makeCanvas(1024, 1024);
   ctx.fillStyle = '#ddd0b8';
   ctx.fillRect(0, 0, 1024, 1024);
@@ -117,6 +142,7 @@ export function createCreamWallTexture(variant = 'plain') {
       { x: 140, y: 780, r: 170, color: 'rgba(48,36,24,0.22)', sx: 1.2, sy: 0.6 },
       { x: 280, y: 920, r: 220, color: 'rgba(45,35,25,0.16)', sx: 1.6, sy: 0.35 }
     ]);
+    addPlasterMottling(ctx, 0.24);
   } else if (variant === 'dirtySwitch') {
     drawGrimeBlobs(ctx, [
       { x: 512, y: 512, r: 220, color: 'rgba(35,28,20,0.28)', sx: 1.2, sy: 1.0 }
@@ -136,11 +162,11 @@ export function createCreamWallTexture(variant = 'plain') {
   ctx.fillStyle = botGrad;
   ctx.fillRect(0, 840, 1024, 184);
   return finalizeTexture(canvas);
-}
+});
 
-export function createMustardWallTexture(variant = 'plain') {
+export const createMustardWallTexture = sharedTexture((variant = 'plain') => {
   const { canvas, ctx } = makeCanvas(1024, 1024);
-  ctx.fillStyle = '#c48929';
+  ctx.fillStyle = '#b77d2d';
   ctx.fillRect(0, 0, 1024, 1024);
 
   // Subtle uneven paint roll texture
@@ -157,13 +183,14 @@ export function createMustardWallTexture(variant = 'plain') {
       { x: 420, y: 845, r: 190, color: 'rgba(92,42,14,0.28)', sx: 1.9, sy: 0.42 },
       { x: 180, y: 860, r: 160, color: 'rgba(70,30,10,0.22)', sx: 1.5, sy: 0.4 }
     ]);
+    addPlasterMottling(ctx, 0.32);
   }
 
   addNoise(ctx, 1024, 1024, 0.05, 5000);
   return finalizeTexture(canvas);
-}
+});
 
-export function createDustyTileFloorTexture(tone = 'main', repeatX = 6, repeatY = 6) {
+export const createDustyTileFloorTexture = sharedTexture((tone = 'main', repeatX = 6, repeatY = 6) => {
   const { canvas, ctx } = makeCanvas(1024, 1024);
 
   if (tone === 'corridor') {
@@ -200,7 +227,7 @@ export function createDustyTileFloorTexture(tone = 'main', repeatX = 6, repeatY 
     addNoise(ctx, 1024, 1024, 0.04, 2000);
   } else {
     // Main apartment vitrified beige/cream tiles with subtle organic dust & specks
-    ctx.fillStyle = '#bfb39e';
+    ctx.fillStyle = '#aaa18f';
     ctx.fillRect(0, 0, 1024, 1024);
 
     // Very subtle tile-to-tile tone variation (2x2 grid per repeat)
@@ -243,9 +270,9 @@ export function createDustyTileFloorTexture(tone = 'main', repeatX = 6, repeatY 
   }
 
   return finalizeTexture(canvas, { repeatX, repeatY });
-}
+});
 
-export function createGraniteSkirtingTexture() {
+export const createGraniteSkirtingTexture = sharedTexture(() => {
   const { canvas, ctx } = makeCanvas(512, 128);
   ctx.fillStyle = '#7e7d78';
   ctx.fillRect(0, 0, 512, 128);
@@ -255,7 +282,7 @@ export function createGraniteSkirtingTexture() {
     ctx.fillRect(Math.random() * 512, Math.random() * 128, 2, 2);
   }
   return finalizeTexture(canvas, { repeatX: 6, repeatY: 1 });
-}
+});
 
 export function createStainedGlassTexture() {
   const { canvas, ctx } = makeCanvas(1024, 512);
@@ -439,7 +466,7 @@ export function createPoojaTilesTexture(repeatX = 4, repeatY = 6) {
   return finalizeTexture(canvas, { repeatX, repeatY });
 }
 
-export function createDeityTileTexture(index = 0) {
+export const createDeityTileTexture = sharedTexture((index = 0) => {
   const { canvas, ctx } = makeCanvas(256, 256);
   ctx.fillStyle = '#d4cbb8';
   ctx.fillRect(0, 0, 256, 256);
@@ -473,9 +500,9 @@ export function createDeityTileTexture(index = 0) {
   ctx.fillRect(102, 146, 52, 58);
 
   return finalizeTexture(canvas);
-}
+});
 
-export function createDoorWoodTexture(hex = '#523121', grime = true) {
+export const createDoorWoodTexture = sharedTexture((hex = '#523121', grime = true) => {
   const { canvas, ctx } = makeCanvas(512, 1024);
   ctx.fillStyle = hex;
   ctx.fillRect(0, 0, 512, 1024);
@@ -496,7 +523,7 @@ export function createDoorWoodTexture(hex = '#523121', grime = true) {
   }
   addNoise(ctx, 512, 1024, 0.05, 3200);
   return finalizeTexture(canvas);
-}
+});
 
 export function createDoor106PlaqueTexture() {
   const { canvas, ctx } = makeCanvas(512, 256);
