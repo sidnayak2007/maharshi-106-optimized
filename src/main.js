@@ -20,9 +20,17 @@ scene.fog = new THREE.FogExp2(0x161310, 0.024);
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 60);
 const EYE_HEIGHT = 1.58;
 
+const highQuality = new URLSearchParams(window.location.search).get('quality') === 'high';
+
+function renderPixelRatio(width, height) {
+  const pixelBudget = 1280 * 720;
+  if (highQuality) return Math.min(window.devicePixelRatio, 1.35);
+  return Math.min(window.devicePixelRatio, 1, Math.sqrt(pixelBudget / (width * height)));
+}
+
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(renderPixelRatio(window.innerWidth, window.innerHeight));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -66,7 +74,8 @@ const windowDaylight = new THREE.SpotLight(0xfff5e4, 15.5, 14, Math.PI * 0.44, 0
 windowDaylight.position.set(4.85, 1.85, 0.40);
 windowDaylight.target.position.set(-0.80, 0.55, 0.40);
 windowDaylight.castShadow = true;
-windowDaylight.shadow.mapSize.set(2048, 2048);
+const daylightShadowSize = highQuality ? 2048 : 1024;
+windowDaylight.shadow.mapSize.set(daylightShadowSize, daylightShadowSize);
 windowDaylight.shadow.bias = -0.0012;
 windowDaylight.shadow.normalBias = 0.025;
 scene.add(windowDaylight, windowDaylight.target);
@@ -167,7 +176,7 @@ function addWarmBulb(x, y, z, intensity = 1.6, dist = 4.5) {
   const pl = new THREE.PointLight(0xffb86c, intensity, dist, 1.7);
   pl.position.set(x, y, z);
   scene.add(pl);
-  interiorLights.push({ light: pl, baseIntensity: intensity });
+  interiorLights.push(pl);
 }
 addWarmBulb(-0.65, 2.30, -1.92, 1.8, 5.2); // Living yellow wall sconce
 addWarmBulb(3.78, 2.30, -0.84, 1.1, 4.2);  // Dining north sconce
@@ -219,8 +228,8 @@ scene.add(poojaBounce);
 let interiorLightsOn = true;
 function setInteriorLights(on) {
   interiorLightsOn = on;
-  for (const item of interiorLights) {
-    item.light.intensity = on ? item.baseIntensity : 0;
+  for (const light of interiorLights) {
+    light.visible = on;
   }
   for (const mat of sconceGlassMats) {
     mat.emissiveIntensity = on ? 0.35 : 0.02;
@@ -609,36 +618,40 @@ function detectRoom(pos) {
 // =========================================================================
 // POST-PROCESSING PIPELINE (GTAO Contact Shadows + Subtle Window Bloom + ACES)
 // =========================================================================
-const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(scene, camera);
-composer.addPass(renderPass);
+function createComposer() {
+  const composer = new EffectComposer(renderer);
+  const renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
 
-const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
-gtaoPass.output = GTAOPass.OUTPUT.Default;
-gtaoPass.updateGtaoMaterial({
-  radius: 0.42,
-  distanceExponent: 1.5,
-  thickness: 1.0,
-  scale: 1.05,
-  samples: 8
-});
-gtaoPass.updatePdMaterial({
-  samples: 6,
-  rings: 2
-});
-gtaoPass.blendIntensity = 0.58;
-composer.addPass(gtaoPass);
+  const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
+  gtaoPass.output = GTAOPass.OUTPUT.Default;
+  gtaoPass.updateGtaoMaterial({
+    radius: 0.42,
+    distanceExponent: 1.5,
+    thickness: 1.0,
+    scale: 1.05,
+    samples: 8
+  });
+  gtaoPass.updatePdMaterial({
+    samples: 6,
+    rings: 2
+  });
+  gtaoPass.blendIntensity = 0.58;
+  composer.addPass(gtaoPass);
 
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.14,
-  0.45,
-  0.94
-);
-composer.addPass(bloomPass);
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.14,
+    0.45,
+    0.94
+  );
+  composer.addPass(bloomPass);
 
-const outputPass = new OutputPass();
-composer.addPass(outputPass);
+  const outputPass = new OutputPass();
+  composer.addPass(outputPass);
+  return composer;
+}
+const composer = highQuality ? createComposer() : null;
 
 // Freeze world matrices on static geometry to skip per-frame scene graph transforms
 const dynamicObjects = new Set([scene]);
@@ -763,7 +776,8 @@ function animate() {
     lastRoomName = nextRoom;
     roomLabel.textContent = nextRoom;
   }
-  composer.render();
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
 }
 
 window.addEventListener('resize', () => {
@@ -771,10 +785,10 @@ window.addEventListener('resize', () => {
   const h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(renderPixelRatio(w, h));
   renderer.setSize(w, h);
-  composer.setSize(w, h);
-  gtaoPass.setSize(w, h);
-  bloomPass.setSize(w, h);
+  composer?.setPixelRatio(renderer.getPixelRatio());
+  composer?.setSize(w, h);
 });
 
 animate();
