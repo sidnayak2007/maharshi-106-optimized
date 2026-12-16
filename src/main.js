@@ -21,7 +21,7 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
 const EYE_HEIGHT = 1.58;
 
 const highQuality = new URLSearchParams(window.location.search).get('quality') === 'high';
-const compactView = matchMedia('(max-width: 740px), (pointer: coarse)');
+const compactView = matchMedia('(max-width: 740px), (pointer: coarse), (orientation: landscape) and (max-height: 520px) and (max-width: 1100px)');
 const facadeSky = new THREE.Color(0xb7c4cb);
 const indoorSky = scene.background;
 
